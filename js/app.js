@@ -274,7 +274,6 @@ window.cleanStaleBoards = function() {
     const todayStr = window.getLocalTodayString();
     const today = new Date(todayStr + 'T00:00:00');
     
-    // 1. Xác định mảng 3 ngày gần nhất được phép giữ task (Hôm nay, Hôm qua, Hôm kia)
     const allowedDates = new Set();
     for (let i = 0; i < 3; i++) {
         const d = new Date(today);
@@ -289,19 +288,13 @@ window.cleanStaleBoards = function() {
     for (const dateKey in window.appState.dailyBoards) {
         const b = window.appState.dailyBoards[dateKey];
         
-        // Kiểm tra xem ngày này có chứa task thật sự không
         const hasTasks = b && (
             (Array.isArray(b.morning) && b.morning.length > 0) || 
             (Array.isArray(b.afternoon) && b.afternoon.length > 0) || 
             (Array.isArray(b.evening) && b.evening.length > 0)
         );
         
-        // Điều kiện giữ lại:
-        // - Phải là ngày nằm trong 3 ngày gần nhất HOẶC là ngày user đang chọn thao tác (selectedDate)
-        // - VÀ ngày đó bắt buộc phải có task (loại bỏ hoàn toàn các ngày trống rỗng / rác)
         if ((allowedDates.has(dateKey) || dateKey === window.appState.selectedDate) && hasTasks) {
-            
-            // Chuẩn hóa lại object ngày để tránh bị trùng lặp key (như lỗi lặp khóa morning anh vừa gặp)
             cleanedBoards[dateKey] = {
                 morning: Array.isArray(b.morning) ? b.morning : [],
                 afternoon: Array.isArray(b.afternoon) ? b.afternoon : [],
@@ -309,8 +302,12 @@ window.cleanStaleBoards = function() {
             };
         }
     }
-    
     window.appState.dailyBoards = cleanedBoards;
+    
+    // Luôn bảo đảm ngày đang chọn có cấu trúc sạch sẽ
+    if (window.appState.selectedDate) {
+        window.ensureStructure(window.appState.selectedDate);
+    }
 }
 
 window.save = function() { 
@@ -329,7 +326,14 @@ window.save = function() {
 }
 
 window.ensureStructure = function(dateStr) { 
-    if (!window.appState.dailyBoards[dateStr]) window.appState.dailyBoards[dateStr] = { morning: [], afternoon: [], evening: [] }; 
+    if (!window.appState.dailyBoards[dateStr]) {
+        window.appState.dailyBoards[dateStr] = { morning: [], afternoon: [], evening: [] };
+    } else {
+        // Đảm bảo luôn khởi tạo đủ các mảng nếu bị thiếu
+        if (!Array.isArray(window.appState.dailyBoards[dateStr].morning)) window.appState.dailyBoards[dateStr].morning = [];
+        if (!Array.isArray(window.appState.dailyBoards[dateStr].afternoon)) window.appState.dailyBoards[dateStr].afternoon = [];
+        if (!Array.isArray(window.appState.dailyBoards[dateStr].evening)) window.appState.dailyBoards[dateStr].evening = [];
+    }
 }
 
 // HÀM FIX BUG: Tự động kiểm tra và tịnh tiến ngày làm việc nếu ngày đó đã chốt sổ
